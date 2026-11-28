@@ -82,6 +82,9 @@ enum {
 enum {
 	DPU_DSPP_PCC = 0x1,
 	DPU_DSPP_GC,
+	DPU_DSPP_IGC,
+	DPU_DSPP_GAMUT,
+	DPU_DSPP_SB,
 	DPU_DSPP_MAX
 };
 
@@ -335,6 +338,26 @@ struct dpu_lm_sub_blks {
 struct dpu_dspp_sub_blks {
 	struct dpu_pp_blk pcc;
 	struct dpu_pp_blk gc;
+	/* inverse gamma; a LUT bus block, loaded through LUTDMA */
+	struct dpu_pp_blk igc;
+	/* 3D gamut LUT; a LUT bus block, loaded through LUTDMA */
+	struct dpu_pp_blk gamut;
+};
+
+/**
+ * struct dpu_reg_dma_cfg - LUTDMA engine registers, relative to the MDSS base
+ * @base: engine block
+ * @len: block length
+ * @db_off: double-buffered queue registers within the block
+ * @sb_off: sideband queue registers within the block
+ * @version: engine version, 0x20000 (DPU 9.x) or 0x30000 (DPU 10.x and later)
+ */
+struct dpu_reg_dma_cfg {
+	u32 base;
+	u32 len;
+	u32 db_off;
+	u32 sb_off;
+	u32 version;
 };
 
 struct dpu_pingpong_sub_blks {
@@ -751,6 +774,8 @@ struct dpu_mdss_cfg {
 
 	u32 dspp_count;
 	const struct dpu_dspp_cfg *dspp;
+
+	const struct dpu_reg_dma_cfg *reg_dma;
 
 	u32 cwb_count;
 	const struct dpu_cwb_cfg *cwb;

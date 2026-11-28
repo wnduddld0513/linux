@@ -473,6 +473,7 @@ const struct dpu_mdss_cfg dpu_sm8750_cfg = {
 	.mixer = sm8750_lm,
 	.dspp_count = ARRAY_SIZE(sm8750_dspp),
 	.dspp = sm8750_dspp,
+	.reg_dma = &sm8650_reg_dma,
 	.pingpong_count = ARRAY_SIZE(sm8750_pp),
 	.pingpong = sm8750_pp,
 	.dsc_count = ARRAY_SIZE(sm8750_dsc),

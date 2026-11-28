@@ -182,19 +182,19 @@ static const struct dpu_dspp_cfg sm8550_dspp[] = {
 	{
 		.name = "dspp_0", .id = DSPP_0,
 		.base = 0x54000, .len = 0x1800,
-		.sblk = &sdm845_dspp_sblk,
+		.sblk = &sm8550_dspp_sblk,
 	}, {
 		.name = "dspp_1", .id = DSPP_1,
 		.base = 0x56000, .len = 0x1800,
-		.sblk = &sdm845_dspp_sblk,
+		.sblk = &sm8550_dspp_sblk,
 	}, {
 		.name = "dspp_2", .id = DSPP_2,
 		.base = 0x58000, .len = 0x1800,
-		.sblk = &sdm845_dspp_sblk,
+		.sblk = &sm8550_dspp_sblk,
 	}, {
 		.name = "dspp_3", .id = DSPP_3,
 		.base = 0x5a000, .len = 0x1800,
-		.sblk = &sdm845_dspp_sblk,
+		.sblk = &sm8550_dspp_sblk,
 	},
 };
 static const struct dpu_pingpong_cfg sm8550_pp[] = {
@@ -389,6 +389,7 @@ const struct dpu_mdss_cfg dpu_sm8550_cfg = {
 	.mixer = sm8550_lm,
 	.dspp_count = ARRAY_SIZE(sm8550_dspp),
 	.dspp = sm8550_dspp,
+	.reg_dma = &sm8550_reg_dma,
 	.pingpong_count = ARRAY_SIZE(sm8550_pp),
 	.pingpong = sm8550_pp,
 	.dsc_count = ARRAY_SIZE(sm8550_dsc),

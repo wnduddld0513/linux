@@ -21,6 +21,7 @@
 #include "dpu_hw_lm.h"
 #include "dpu_hw_interrupts.h"
 #include "dpu_hw_top.h"
+#include "dpu_hw_reg_dma.h"
 #include "dpu_rm.h"
 #include "dpu_core_perf.h"
 
@@ -83,6 +84,7 @@ struct dpu_kms {
 
 	struct dpu_hw_vbif *hw_vbif;
 	struct dpu_hw_mdp *hw_mdp;
+	struct dpu_reg_dma *reg_dma;
 
 	bool has_danger_ctrl;
 

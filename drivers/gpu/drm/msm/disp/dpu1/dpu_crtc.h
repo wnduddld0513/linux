@@ -156,6 +156,10 @@ struct dpu_crtc_frame_event {
 struct dpu_crtc {
 	struct drm_crtc base;
 	char name[DPU_CRTC_NAME_SIZE];
+	struct drm_property *lut3d_property;
+
+	/* flushes left to reprogram color after a LUTDMA wait or setup failure */
+	u8 cp_blocks_retries;
 
 	struct drm_pending_vblank_event *event;
 	u32 vsync_count;
@@ -225,6 +229,16 @@ struct dpu_crtc_state {
 
 	enum dpu_crtc_crc_source crc_source;
 	int crc_frame_skip_count;
+
+	/*
+	 * DPU_3D_LUT: DPU_GAMUT_3D_SIZE drm_color_lut entries indexed
+	 * r + 17 * (g + 17 * b), the top 12 bits of each 16-bit value used,
+	 * reserved ignored; tetrahedral interpolation on the display's blended
+	 * output after DEGAMMA_LUT and before CTM and GAMMA_LUT. 0 bypasses
+	 * the block; setting or clearing it while the CRTC has no other color
+	 * property needs a modeset.
+	 */
+	struct drm_property_blob *lut3d;
 };
 
 #define to_dpu_crtc_state(x) \

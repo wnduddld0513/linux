@@ -5,6 +5,10 @@
 #ifndef _DPU_HW_DSPP_H
 #define _DPU_HW_DSPP_H
 
+#include <drm/drm_color_mgmt.h>
+
+#include "dpu_hw_reg_dma.h"
+
 struct dpu_hw_dspp;
 
 /**
@@ -34,6 +38,9 @@ struct dpu_hw_pcc_cfg {
 };
 
 #define DPU_GAMMA_LUT_SIZE 1024
+#define DPU_DEGAMMA_LUT_SIZE 256
+#define DPU_GAMUT_3D_EDGE 17
+#define DPU_GAMUT_3D_SIZE (DPU_GAMUT_3D_EDGE * DPU_GAMUT_3D_EDGE * DPU_GAMUT_3D_EDGE)
 #define PGC_TBL_LEN 512
 #define PGC_8B_ROUND BIT(0)
 
@@ -72,6 +79,23 @@ struct dpu_hw_dspp_ops {
 	 */
 	void (*setup_gc)(struct dpu_hw_dspp *ctx, struct dpu_hw_gc_lut *gc_lut);
 
+	/**
+	 * setup_igc - queue an inverse gamma lut over LUTDMA for the given CTL;
+	 * NULL disables. The caller flushes DPU_DSPP_IGC and DPU_DSPP_SB and
+	 * closes the CTL's sideband queue.
+	 * @ctx: Pointer to dspp context
+	 * @lut: DPU_DEGAMMA_LUT_SIZE entries, or NULL
+	 * @ctl_idx: CTL that flushes this dspp
+	 */
+	int (*setup_igc)(struct dpu_hw_dspp *ctx, const struct drm_color_lut *lut, int ctl_idx);
+
+	/**
+	 * setup_gamut - queue a 3D gamut lut over LUTDMA; NULL disables.
+	 * Caller flushes DPU_DSPP_GAMUT and DPU_DSPP_SB.
+	 * @lut: DPU_GAMUT_3D_SIZE entries, red fastest, or NULL
+	 */
+	int (*setup_gamut)(struct dpu_hw_dspp *ctx, const struct drm_color_lut *lut, int ctl_idx);
+
 };
 
 /**
@@ -92,6 +116,11 @@ struct dpu_hw_dspp {
 
 	/* Ops */
 	struct dpu_hw_dspp_ops ops;
+
+	/* LUTDMA, set once the engine exists */
+	struct dpu_reg_dma *reg_dma;
+	struct dpu_reg_dma_buf igc_buf;
+	struct dpu_reg_dma_buf gamut_buf;
 };
 
 /**
@@ -107,6 +136,11 @@ static inline struct dpu_hw_dspp *to_dpu_hw_dspp(struct dpu_hw_blk *hw)
 struct dpu_hw_dspp *dpu_hw_dspp_init(struct drm_device *dev,
 				     const struct dpu_dspp_cfg *cfg,
 				     void __iomem *addr);
+
+int dpu_hw_dspp_set_reg_dma(struct dpu_hw_dspp *ctx, struct dpu_reg_dma *reg_dma);
+int dpu_hw_dspp_reg_dma_wait(struct dpu_hw_dspp *ctx, int ctl_idx);
+void dpu_hw_dspp_reg_dma_resume(struct dpu_hw_dspp *ctx);
+void dpu_hw_dspp_clear_reg_dma(struct dpu_hw_dspp *ctx);
 
 #endif /*_DPU_HW_DSPP_H */
 

@@ -33,6 +33,7 @@
 #include "dpu_formats.h"
 #include "dpu_hw_vbif.h"
 #include "dpu_kms.h"
+#include "dpu_hw_dspp.h"
 #include "dpu_plane.h"
 #include "dpu_vbif.h"
 #include "dpu_writeback.h"
@@ -96,6 +97,43 @@ static int _dpu_danger_signal_status(struct seq_file *s,
 
 	return 0;
 }
+
+static int dpu_debugfs_lutdma_show(struct seq_file *s, void *v)
+{
+	struct dpu_kms *dpu_kms = s->private;
+	int i, ret;
+
+	if (!dpu_kms->reg_dma) {
+		seq_puts(s, "no engine\n");
+		return 0;
+	}
+
+	ret = pm_runtime_resume_and_get(&dpu_kms->pdev->dev);
+	if (ret)
+		return ret;
+	dpu_reg_dma_debugfs_show(dpu_kms->reg_dma, s);
+	for (i = 0; i < ARRAY_SIZE(dpu_kms->rm.dspp_blks); i++) {
+		struct dpu_hw_dspp *dspp;
+		u32 base;
+
+		if (!dpu_kms->rm.dspp_blks[i])
+			continue;
+		dspp = to_dpu_hw_dspp(dpu_kms->rm.dspp_blks[i]);
+		base = dspp->cap->sblk->igc.base;
+		if (!base)
+			continue;
+		seq_printf(s, "dspp%d igc opcode %#010x buf iova %#llx index %u\n", i,
+			   readl_relaxed(dspp->hw.blk_addr + base + 0x4),
+			   dspp->igc_buf.iova, dspp->igc_buf.index);
+		if (dspp->cap->sblk->gamut.base)
+			seq_printf(s, "dspp%d gamut opmode %#010x buf iova %#llx index %u\n", i,
+				   readl_relaxed(dspp->hw.blk_addr + dspp->cap->sblk->gamut.base),
+				   dspp->gamut_buf.iova, dspp->gamut_buf.index);
+	}
+	pm_runtime_put_sync(&dpu_kms->pdev->dev);
+	return 0;
+}
+DEFINE_SHOW_ATTRIBUTE(dpu_debugfs_lutdma);
 
 static int dpu_debugfs_danger_stats_show(struct seq_file *s, void *v)
 {
@@ -306,6 +344,7 @@ static int dpu_kms_debugfs_init(struct msm_kms *kms, struct drm_minor *minor)
 	debugfs_create_x32(DPU_DEBUGFS_HWMASKNAME, 0600, entry, p);
 
 	dpu_debugfs_danger_init(dpu_kms, entry);
+	debugfs_create_file("lutdma", 0400, entry, dpu_kms, &dpu_debugfs_lutdma_fops);
 	dpu_debugfs_vbif_init(dpu_kms, entry);
 	dpu_debugfs_core_irq_init(dpu_kms, entry);
 	dpu_debugfs_sspp_init(dpu_kms, entry);
@@ -886,11 +925,27 @@ static int _dpu_kms_drm_obj_init(struct dpu_kms *dpu_kms)
 	return 0;
 }
 
+static void _dpu_kms_reg_dma_destroy(struct dpu_kms *dpu_kms)
+{
+	int i;
+
+	if (!dpu_kms->reg_dma)
+		return;
+
+	for (i = 0; i < ARRAY_SIZE(dpu_kms->rm.dspp_blks); i++)
+		if (dpu_kms->rm.dspp_blks[i])
+			dpu_hw_dspp_clear_reg_dma(to_dpu_hw_dspp(dpu_kms->rm.dspp_blks[i]));
+
+	dpu_reg_dma_destroy(dpu_kms->reg_dma);
+	dpu_kms->reg_dma = NULL;
+}
+
 static void _dpu_kms_hw_destroy(struct dpu_kms *dpu_kms)
 {
 	dpu_kms->hw_intr = NULL;
 
 	/* safe to call these more than once during shutdown */
+	_dpu_kms_reg_dma_destroy(dpu_kms);
 	_dpu_kms_mmu_destroy(dpu_kms);
 
 	dpu_kms->hw_vbif = NULL;
@@ -1135,6 +1190,63 @@ unsigned long dpu_kms_get_clk_rate(struct dpu_kms *dpu_kms, char *clock_name)
 
 #define	DPU_PERF_DEFAULT_MAX_CORE_CLK_RATE	412500000
 
+/* The LUTDMA engine sits in the MDSS register space outside "mdp"; the DT names it */
+static int _dpu_kms_reg_dma_init(struct dpu_kms *dpu_kms)
+{
+	const struct dpu_reg_dma_cfg *cfg = dpu_kms->catalog->reg_dma;
+	struct resource *res;
+	void __iomem *base;
+	struct dpu_reg_dma *dma;
+	int i, rc;
+
+	if (!cfg)
+		return 0;
+
+	res = platform_get_resource_byname(dpu_kms->pdev, IORESOURCE_MEM, "lutdma");
+	if (!res) {
+		DPU_DEBUG("no lutdma reg, LUT color blocks unavailable\n");
+		return 0;
+	}
+	if (resource_size(res) < cfg->len) {
+		DPU_ERROR("lutdma reg %pR is smaller than the engine (%#x)\n", res, cfg->len);
+		return -EINVAL;
+	}
+	base = devm_ioremap_resource(&dpu_kms->pdev->dev, res);
+	if (IS_ERR(base))
+		return PTR_ERR(base);
+
+	dma = dpu_reg_dma_init(dpu_kms->dev, dpu_kms->base.vm, base, cfg);
+	if (IS_ERR(dma))
+		return PTR_ERR(dma);
+	dpu_kms->reg_dma = dma;
+
+	for (i = 0; i < ARRAY_SIZE(dpu_kms->rm.dspp_blks); i++) {
+		if (!dpu_kms->rm.dspp_blks[i])
+			continue;
+		rc = dpu_hw_dspp_set_reg_dma(to_dpu_hw_dspp(dpu_kms->rm.dspp_blks[i]), dma);
+		if (rc) {
+			_dpu_kms_reg_dma_destroy(dpu_kms);
+			return rc;
+		}
+	}
+
+	DPU_DEBUG("LUTDMA v%x at %pR\n", cfg->version, res);
+	return 0;
+}
+
+static void _dpu_kms_reg_dma_resume(struct dpu_kms *dpu_kms)
+{
+	int i;
+
+	if (!dpu_kms->reg_dma)
+		return;
+
+	dpu_reg_dma_resume(dpu_kms->reg_dma);
+	for (i = 0; i < ARRAY_SIZE(dpu_kms->rm.dspp_blks); i++)
+		if (dpu_kms->rm.dspp_blks[i])
+			dpu_hw_dspp_reg_dma_resume(to_dpu_hw_dspp(dpu_kms->rm.dspp_blks[i]));
+}
+
 static int dpu_kms_hw_init(struct msm_kms *kms)
 {
 	struct dpu_kms *dpu_kms;
@@ -1213,6 +1325,11 @@ static int dpu_kms_hw_init(struct msm_kms *kms)
 		dpu_kms->hw_mdp = NULL;
 		goto err_pm_put;
 	}
+
+	rc = _dpu_kms_reg_dma_init(dpu_kms);
+	if (rc)
+		DPU_ERROR("LUTDMA init failed: %d, LUT color blocks unavailable\n", rc);
+	rc = 0;
 
 	struct dpu_hw_vbif *hw;
 	const struct dpu_vbif_cfg *vbif = dpu_kms->catalog->vbif;
@@ -1464,6 +1581,7 @@ static int __maybe_unused dpu_runtime_resume(struct device *dev)
 	}
 
 	dpu_vbif_init_memtypes(dpu_kms);
+	_dpu_kms_reg_dma_resume(dpu_kms);
 
 	drm_for_each_encoder(encoder, ddev)
 		dpu_encoder_virt_runtime_resume(encoder);

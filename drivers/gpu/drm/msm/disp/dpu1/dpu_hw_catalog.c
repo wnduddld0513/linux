@@ -463,9 +463,37 @@ static const struct dpu_dspp_sub_blks sdm845_dspp_sblk = {
 		.len = 0x40, .version = 0x10008},
 };
 
+static const struct dpu_dspp_sub_blks sm8550_dspp_sblk = {
+	.pcc = {.name = "pcc", .base = 0x1700,
+		.len = 0x90, .version = 0x40000},
+	.gc = {.name = "gc", .base = 0x17c0,
+		.len = 0x40, .version = 0x10008},
+	.igc = {.name = "igc", .base = 0x1260,
+		.len = 0x1c, .version = 0x40000},
+	.gamut = {.name = "gamut", .base = 0x1000,
+		.len = 0x1c, .version = 0x40003},
+};
+
+static const struct dpu_reg_dma_cfg sm8550_reg_dma = {
+	.base = 0xac000, .len = 0x800,
+	.db_off = 0x0, .sb_off = 0x400,
+	.version = 0x20000,
+};
+
+static const struct dpu_reg_dma_cfg sm8650_reg_dma = {
+	.base = 0x180000, .len = 0x7000,
+	.db_off = 0x0, .sb_off = 0x800,
+	.version = 0x30000,
+};
+
+/* GC v2 on this DSPP is a LUT bus block too and is not wired up yet */
 static const struct dpu_dspp_sub_blks sm8750_dspp_sblk = {
 	.pcc = {.name = "pcc", .base = 0x1700,
 		.len = 0x90, .version = 0x60000},
+	.igc = {.name = "igc", .base = 0x1260,
+		.len = 0x1c, .version = 0x50000},
+	.gamut = {.name = "gamut", .base = 0x1000,
+		.len = 0x1c, .version = 0x40003},
 };
 
 /*************************************************************
