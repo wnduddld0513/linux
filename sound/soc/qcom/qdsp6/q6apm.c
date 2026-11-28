@@ -151,20 +151,29 @@ static int q6apm_get_apm_state(struct q6apm *apm)
 {
 	struct gpr_pkt *pkt __free(kfree) = audioreach_alloc_apm_cmd_pkt(0,
 								APM_CMD_GET_SPF_STATE, 0);
+	int ret;
 	if (IS_ERR(pkt))
 		return PTR_ERR(pkt);
 
-	q6apm_send_cmd_sync(apm, pkt, APM_CMD_RSP_GET_SPF_STATE);
+	ret = q6apm_send_cmd_sync(apm, pkt, APM_CMD_RSP_GET_SPF_STATE);
+	if (ret)
+		return ret;
 
 	return apm->state;
 }
 
 bool q6apm_is_adsp_ready(void)
 {
-	if (g_apm)
-		return q6apm_get_apm_state(g_apm);
+	int ret;
 
-	return false;
+	if (!g_apm)
+		return false;
+
+	ret = q6apm_get_apm_state(g_apm);
+	if (ret < 0)
+		return false;
+
+	return ret;
 }
 EXPORT_SYMBOL_GPL(q6apm_is_adsp_ready);
 
@@ -907,7 +916,12 @@ static int apm_probe(gpr_device_t *gdev)
 	dev_set_drvdata(dev, apm);
 	g_apm = apm;
 
-	q6apm_get_apm_state(apm);
+	ret = q6apm_get_apm_state(apm);
+	if (ret < 0) {
+		g_apm = NULL;
+		return dev_err_probe(dev, -EPROBE_DEFER,
+				     "ADSP SPF not ready (%d), deferring\n", ret);
+	}
 
 	ret = snd_soc_register_component(dev, &q6apm_audio_component, NULL, 0);
 	if (ret < 0) {
