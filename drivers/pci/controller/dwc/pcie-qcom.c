@@ -2306,6 +2306,10 @@ static int qcom_pcie_probe(struct platform_device *pdev)
 
 	pp->ops = &qcom_pcie_dw_ops;
 
+	/* PARF_LTSSM is inaccessible after PME_Turn_Off on SM8550. */
+	if (of_device_is_compatible(dev->of_node, "qcom,pcie-sm8550"))
+		pp->skip_l23_ready = true;
+
 	ret = qcom_pcie_parse_ports(pcie);
 	if (ret) {
 		if (ret != -ENODEV) {
