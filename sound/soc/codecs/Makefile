@@ -55,6 +55,14 @@ snd-soc-aw88395-y := aw88395/aw88395.o
 snd-soc-aw88166-y := aw88166.o
 snd-soc-aw88261-y := aw88261.o
 snd-soc-aw88399-y := aw88399.o
+snd-soc-aw882xx-y := aw882xx/aw882xx_bin_parse.o \
+                     aw882xx/aw882xx_calib.o \
+                     aw882xx/aw882xx_device.o \
+                     aw882xx/aw882xx_dsp.o \
+                     aw882xx/aw882xx_init.o \
+                     aw882xx/aw882xx_monitor.o \
+                     aw882xx/aw882xx_spin.o \
+                     aw882xx/aw882xx.o
 snd-soc-aw88399-lib-y := aw88399-lib.o
 snd-soc-bd28623-y := bd28623.o
 snd-soc-bt-sco-y := bt-sco.o
@@ -495,6 +503,7 @@ obj-$(CONFIG_SND_SOC_AW8738)	+= snd-soc-aw8738.o
 obj-$(CONFIG_SND_SOC_AW87390)	+= snd-soc-aw87390.o
 obj-$(CONFIG_SND_SOC_AW88081)	+= snd-soc-aw88081.o
 obj-$(CONFIG_SND_SOC_AW88395_LIB) += snd-soc-aw88395-lib.o
+obj-$(CONFIG_SND_SOC_AW882XX)	+= snd-soc-aw882xx.o
 obj-$(CONFIG_SND_SOC_AW88395)	+=snd-soc-aw88395.o
 obj-$(CONFIG_SND_SOC_AW88166)	+=snd-soc-aw88166.o
 obj-$(CONFIG_SND_SOC_AW88261)	+=snd-soc-aw88261.o
