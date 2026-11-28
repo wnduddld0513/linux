@@ -371,6 +371,18 @@ static inline int devm_drm_panel_add_follower(struct device *follower_dev,
 }
 #endif
 
+struct drm_panel_bl_levels {
+	u16 *lut;
+	unsigned int max;
+};
+
+int drm_panel_bl_levels_init(struct drm_panel_bl_levels *levels,
+			     struct device *dev,
+			     const u16 *fallback, unsigned int num_fallback,
+			     unsigned int num_interp, unsigned int max);
+u16 drm_panel_bl_levels_map(const struct drm_panel_bl_levels *levels,
+			    u16 brightness);
+
 #if IS_ENABLED(CONFIG_DRM_PANEL) && (IS_BUILTIN(CONFIG_BACKLIGHT_CLASS_DEVICE) || \
 	(IS_MODULE(CONFIG_DRM) && IS_MODULE(CONFIG_BACKLIGHT_CLASS_DEVICE)))
 int drm_panel_of_backlight(struct drm_panel *panel);
