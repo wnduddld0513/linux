@@ -1227,17 +1227,20 @@ hc_init:
 
 	op_reg_base = base + XHCI_HC_LENGTH(readl(base));
 
-	/* Wait for the host controller to be ready before writing any
-	 * operational or runtime registers.  Wait 5 seconds and no more.
-	 */
-	timeout = handshake(op_reg_base + XHCI_STS_OFFSET, XHCI_STS_CNR, 0,
-			5000000, 10);
-	/* Assume a buggy HC and start HC initialization anyway */
-	if (timeout) {
-		val = readl(op_reg_base + XHCI_STS_OFFSET);
-		dev_warn(&pdev->dev,
-			 "xHCI HW not ready after 5 sec (HC bug?) status = 0x%x\n",
-			 val);
+	if (!of_machine_is_compatible("qcom,sm8550") &&
+	    !of_machine_is_compatible("qcom,sm8650")) {
+		/* Wait for the host controller to be ready before writing any
+		 * operational or runtime registers.  Wait 5 seconds and no more.
+		 */
+		timeout = handshake(op_reg_base + XHCI_STS_OFFSET, XHCI_STS_CNR, 0,
+				5000000, 10);
+		/* Assume a buggy HC and start HC initialization anyway */
+		if (timeout) {
+			val = readl(op_reg_base + XHCI_STS_OFFSET);
+			dev_warn(&pdev->dev,
+				 "xHCI HW not ready after 5 sec (HC bug?) status = 0x%x\n",
+				 val);
+		}
 	}
 
 	/* Send the halt and disable interrupts command */
