@@ -510,7 +510,7 @@ static int nt36532_probe(struct mipi_dsi_device *dsi)
 	host = of_find_mipi_dsi_host_by_node(node);
 	of_node_put(node);
 	if (!host)
-		return -EPROBE_DEFER;
+		return dev_err_probe(dev, -EPROBE_DEFER, "secondary DSI host\n");
 	p->dsi[0] = dsi;
 	p->dsi[1] = devm_mipi_dsi_device_register_full(dev, host, &info);
 	if (IS_ERR(p->dsi[1]))
@@ -545,11 +545,16 @@ static int nt36532_probe(struct mipi_dsi_device *dsi)
 		p->dsi[i]->mode_flags = MIPI_DSI_MODE_VIDEO | MIPI_DSI_MODE_VIDEO_BURST |
 					MIPI_DSI_MODE_LPM;
 		p->dsi[i]->dsc = &p->dsc;
+	}
+	/* Attach can synchronously bind MSM, which looks up this panel. */
+	ret = devm_drm_panel_add(dev, &p->panel);
+	if (ret)
+		return ret;
+	for (i = 0; i < ARRAY_SIZE(p->dsi); i++) {
 		ret = devm_mipi_dsi_attach(dev, p->dsi[i]);
 		if (ret)
-			return ret;
+			return dev_err_probe(dev, ret, "attach DSI%d host\n", i);
 	}
-	drm_panel_add(&p->panel);
 	return 0;
 }
 static void nt36532_remove(struct mipi_dsi_device *dsi)
@@ -558,7 +563,6 @@ static void nt36532_remove(struct mipi_dsi_device *dsi)
 
 	drm_panel_disable(&p->panel);
 	drm_panel_unprepare(&p->panel);
-	drm_panel_remove(&p->panel);
 }
 static void nt36532_shutdown(struct mipi_dsi_device *dsi)
 {
