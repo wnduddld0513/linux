@@ -317,6 +317,23 @@ static int aw882xx_set_dai_sysclk(struct snd_soc_dai *dai,
 	return 0;
 }
 
+/*
+ * The TDM slot width and the slot each amplifier consumes are programmed by
+ * the register sequence of the active ACF profile, not by the driver. Accept
+ * the machine driver's slot configuration so generic TDM setup does not fail
+ * on -ENOTSUPP, and log it for comparison with the ACF profile.
+ */
+static int aw882xx_set_tdm_slot(struct snd_soc_dai *dai, unsigned int tx_mask,
+				unsigned int rx_mask, int slots, int slot_width)
+{
+	aw_snd_soc_codec_t *codec = aw_get_codec(dai);
+
+	aw_dev_dbg(codec->dev, "tx_mask=0x%x rx_mask=0x%x slots=%d slot_width=%d",
+		   tx_mask, rx_mask, slots, slot_width);
+
+	return 0;
+}
+
 static int aw882xx_hw_params(struct snd_pcm_substream *substream,
 			struct snd_pcm_hw_params *params,
 			struct snd_soc_dai *dai)
@@ -445,6 +462,7 @@ static const struct snd_soc_dai_ops aw882xx_dai_ops = {
 	.startup = aw882xx_startup,
 	.set_fmt = aw882xx_set_fmt,
 	.set_sysclk = aw882xx_set_dai_sysclk,
+	.set_tdm_slot = aw882xx_set_tdm_slot,
 	.hw_params = aw882xx_hw_params,
 	.mute_stream = aw882xx_mute,
 	.shutdown = aw882xx_shutdown,
