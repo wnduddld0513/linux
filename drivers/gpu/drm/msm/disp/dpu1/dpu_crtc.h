@@ -160,6 +160,7 @@ struct dpu_crtc {
 
 	/* flushes left to reprogram color after a LUTDMA wait or setup failure */
 	u8 cp_blocks_retries;
+	bool luts_queued;
 
 	struct drm_pending_vblank_event *event;
 	u32 vsync_count;
@@ -282,5 +283,7 @@ static inline enum dpu_crtc_client_type dpu_crtc_get_client_type(
 void dpu_crtc_frame_event_cb(struct drm_crtc *crtc, u32 event);
 
 unsigned int dpu_crtc_get_num_lm(const struct drm_crtc_state *state);
+
+int dpu_crtc_lut_ctl_idx(struct drm_crtc *crtc);
 
 #endif /* _DPU_CRTC_H_ */

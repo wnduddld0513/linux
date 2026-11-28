@@ -24,6 +24,8 @@ struct drm_gem_object;
 /* LUT bus block select for the LUT write command */
 #define DPU_LUTBUS_BLOCK_IGC		0
 #define DPU_LUTBUS_BLOCK_GAMUT		1
+/* second of the two tables of a double-banked LUT bus block */
+#define DPU_LUTBUS_TABLE_B		BIT(16)
 /* LUT bus transfer sizes, in dwords per beat */
 #define DPU_LUTBUS_IGC_TRANS_SIZE	3
 #define DPU_LUTBUS_GAMUT_TRANS_SIZE	6
@@ -51,9 +53,13 @@ struct dpu_reg_dma {
 	struct drm_device *dev;
 	struct drm_gpuvm *vm;
 	struct dpu_hw_blk_reg_map sb;
+	struct dpu_hw_blk_reg_map db;
 	const struct dpu_reg_dma_cfg *cfg;
 	const struct dpu_reg_dma_layout *layout;
 	struct dpu_reg_dma_buf last_cmd[CTL_MAX];
+	struct dpu_reg_dma_buf last_cmd_db[CTL_MAX];
+	/* a double-buffered transfer timed out; cleared by power collapse */
+	bool db_stuck;
 };
 
 struct dpu_reg_dma *dpu_reg_dma_init(struct drm_device *dev, struct drm_gpuvm *vm,
@@ -78,5 +84,8 @@ void *dpu_reg_dma_lut_reserve(struct dpu_reg_dma_buf *buf, u32 block_sel, u32 tr
 bool dpu_reg_dma_ctl_valid(struct dpu_reg_dma *dma, int ctl_idx);
 int dpu_reg_dma_kick_off_sb(struct dpu_reg_dma *dma, int ctl_idx, struct dpu_reg_dma_buf *buf);
 int dpu_reg_dma_last_cmd_sb(struct dpu_reg_dma *dma, int ctl_idx);
+
+int dpu_reg_dma_kick_off_db(struct dpu_reg_dma *dma, int ctl_idx, struct dpu_reg_dma_buf *buf);
+int dpu_reg_dma_flush_db(struct dpu_reg_dma *dma, int ctl_idx, struct dpu_hw_blk_reg_map *ctl_hw);
 
 #endif /* _DPU_HW_REG_DMA_H */

@@ -282,13 +282,14 @@ static const u32 wb2_formats_rgb_yuv[] = {
 	.rotation_cfg = NULL, \
 	}
 
-#define _VIG_SBLK_ROT(scaler_ver, rot_cfg) \
+#define _VIG_SBLK_ROT(scaler_ver, rot_cfg, top_off) \
 	{ \
 	.scaler_blk = {.name = "scaler", \
 		.version = scaler_ver, \
 		.base = 0xa00, .len = 0xa0,}, \
 	.csc_blk = {.name = "csc", \
 		.base = 0x1a00, .len = 0x100,}, \
+	.lut_top_off = top_off, \
 	.format_list = plane_formats_yuv, \
 	.num_formats = ARRAY_SIZE(plane_formats_yuv), \
 	.rotation_cfg = rot_cfg, \
@@ -372,7 +373,7 @@ static const struct dpu_sspp_sub_blks dpu_vig_sblk_qseed3_3_0 =
 
 static const struct dpu_sspp_sub_blks dpu_vig_sblk_qseed3_3_0_rot_v2 =
 			_VIG_SBLK_ROT(SSPP_SCALER_VER(3, 0),
-				      &dpu_rot_sc7280_cfg_v2);
+				      &dpu_rot_sc7280_cfg_v2, 0);
 
 static const struct dpu_sspp_sub_blks dpu_vig_sblk_qseed3_3_1 =
 				_VIG_SBLK(SSPP_SCALER_VER(3, 1));
@@ -382,21 +383,21 @@ static const struct dpu_sspp_sub_blks dpu_vig_sblk_qseed3_3_2 =
 
 static const struct dpu_sspp_sub_blks dpu_vig_sblk_qseed3_3_2_rot_v2 =
 			_VIG_SBLK_ROT(SSPP_SCALER_VER(3, 2),
-				      &dpu_rot_v201_cfg);
+				      &dpu_rot_v201_cfg, 0xa00);
 
 static const struct dpu_sspp_sub_blks dpu_vig_sblk_qseed3_3_3 =
 				_VIG_SBLK(SSPP_SCALER_VER(3, 3));
 
 static const struct dpu_sspp_sub_blks dpu_vig_sblk_qseed3_3_3_rot_v2 =
 			_VIG_SBLK_ROT(SSPP_SCALER_VER(3, 3),
-				      &dpu_rot_v201_cfg);
+				      &dpu_rot_v201_cfg, 0x700);
 
 static const struct dpu_sspp_sub_blks dpu_vig_sblk_qseed3_3_4 =
 				_VIG_SBLK(SSPP_SCALER_VER(3, 4));
 
 static const struct dpu_sspp_sub_blks dpu_vig_sblk_qseed3_3_4_rot_v2 =
 			_VIG_SBLK_ROT(SSPP_SCALER_VER(3, 4),
-				      &dpu_rot_v201_cfg);
+				      &dpu_rot_v201_cfg, 0x700);
 
 static const struct dpu_sspp_sub_blks dpu_vig_sblk_qseed3_3_5 =
 				_VIG_SBLK_REC0_REC1(SSPP_SCALER_VER(3, 5));

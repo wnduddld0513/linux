@@ -130,6 +130,15 @@ static int dpu_debugfs_lutdma_show(struct seq_file *s, void *v)
 				   readl_relaxed(dspp->hw.blk_addr + dspp->cap->sblk->gamut.base),
 				   dspp->gamut_buf.iova, dspp->gamut_buf.index);
 	}
+	for (i = 0; i < ARRAY_SIZE(dpu_kms->rm.hw_sspp); i++) {
+		struct dpu_hw_sspp *sspp = dpu_kms->rm.hw_sspp[i];
+
+		if (!sspp || !sspp->reg_dma)
+			continue;
+		seq_printf(s, "%s lut opmode %#010x queued %#010x\n", sspp->cap->name,
+			   readl_relaxed(sspp->hw.blk_addr + DPU_SSPP_LUT_OPMODE),
+			   sspp->lut_opmode);
+	}
 	pm_runtime_put_sync(&dpu_kms->pdev->dev);
 	return 0;
 }
@@ -935,6 +944,9 @@ static void _dpu_kms_reg_dma_destroy(struct dpu_kms *dpu_kms)
 	for (i = 0; i < ARRAY_SIZE(dpu_kms->rm.dspp_blks); i++)
 		if (dpu_kms->rm.dspp_blks[i])
 			dpu_hw_dspp_clear_reg_dma(to_dpu_hw_dspp(dpu_kms->rm.dspp_blks[i]));
+	for (i = 0; i < ARRAY_SIZE(dpu_kms->rm.hw_sspp); i++)
+		if (dpu_kms->rm.hw_sspp[i])
+			dpu_hw_sspp_clear_reg_dma(dpu_kms->rm.hw_sspp[i]);
 
 	dpu_reg_dma_destroy(dpu_kms->reg_dma);
 	dpu_kms->reg_dma = NULL;
@@ -1230,6 +1242,16 @@ static int _dpu_kms_reg_dma_init(struct dpu_kms *dpu_kms)
 		}
 	}
 
+	for (i = 0; i < ARRAY_SIZE(dpu_kms->rm.hw_sspp); i++) {
+		if (!dpu_kms->rm.hw_sspp[i])
+			continue;
+		rc = dpu_hw_sspp_set_reg_dma(dpu_kms->rm.hw_sspp[i], dma);
+		if (rc) {
+			_dpu_kms_reg_dma_destroy(dpu_kms);
+			return rc;
+		}
+	}
+
 	DPU_DEBUG("LUTDMA v%x at %pR\n", cfg->version, res);
 	return 0;
 }
@@ -1245,6 +1267,9 @@ static void _dpu_kms_reg_dma_resume(struct dpu_kms *dpu_kms)
 	for (i = 0; i < ARRAY_SIZE(dpu_kms->rm.dspp_blks); i++)
 		if (dpu_kms->rm.dspp_blks[i])
 			dpu_hw_dspp_reg_dma_resume(to_dpu_hw_dspp(dpu_kms->rm.dspp_blks[i]));
+	for (i = 0; i < ARRAY_SIZE(dpu_kms->rm.hw_sspp); i++)
+		if (dpu_kms->rm.hw_sspp[i])
+			dpu_hw_sspp_lut_reset(dpu_kms->rm.hw_sspp[i]);
 }
 
 static int dpu_kms_hw_init(struct msm_kms *kms)

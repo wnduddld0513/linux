@@ -1070,7 +1070,25 @@ static void dpu_crtc_atomic_flush(struct drm_crtc *crtc,
 		dpu_plane_flush(plane);
 	}
 
+	if (dpu_crtc->luts_queued) {
+		struct dpu_hw_ctl *ctl = cstate->mixers[0].lm_ctl;
+
+		dpu_crtc->luts_queued = false;
+		if (dpu_reg_dma_flush_db(_dpu_crtc_get_kms(crtc)->reg_dma, ctl->idx, &ctl->hw))
+			DRM_ERROR_RATELIMITED("crtc%d pipe LUT load timed out\n", crtc->base.id);
+	}
+
 	/* Kickoff will be scheduled by outer layer */
+}
+
+int dpu_crtc_lut_ctl_idx(struct drm_crtc *crtc)
+{
+	struct dpu_crtc_state *cstate = to_dpu_crtc_state(crtc->state);
+
+	if (!cstate->num_mixers)
+		return -EINVAL;
+	to_dpu_crtc(crtc)->luts_queued = true;
+	return cstate->mixers[0].lm_ctl->idx;
 }
 
 /**

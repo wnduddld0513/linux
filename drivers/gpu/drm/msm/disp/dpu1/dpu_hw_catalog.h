@@ -313,6 +313,8 @@ struct dpu_sspp_sub_blks {
 	struct dpu_pp_blk csc_blk;
 	struct dpu_sspp_v13_rec_blk sspp_rec0_blk;
 	struct dpu_sspp_v13_rec_blk sspp_rec1_blk;
+	/* LUTDMA window of the IGC v6 and gamut v6.1 LUTs, 0 without them */
+	u32 lut_top_off;
 
 	const u32 *format_list;
 	u32 num_formats;

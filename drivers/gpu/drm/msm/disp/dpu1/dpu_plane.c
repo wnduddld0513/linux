@@ -13,6 +13,7 @@
 #include <drm/drm_atomic.h>
 #include <drm/drm_atomic_uapi.h>
 #include <drm/drm_blend.h>
+#include <drm/drm_colorop.h>
 #include <drm/drm_damage_helper.h>
 #include <drm/drm_framebuffer.h>
 #include <drm/drm_gem_atomic_helper.h>
@@ -1174,6 +1175,32 @@ static int dpu_plane_try_multirect_shared(struct dpu_plane_state *pstate,
 	return false;
 }
 
+static struct drm_property_blob *dpu_colorop_data(struct drm_atomic_commit *state,
+						  struct drm_colorop *colorop)
+{
+	struct drm_colorop_state *cstate = NULL;
+
+	if (!colorop)
+		return NULL;
+	if (state)
+		cstate = drm_atomic_get_new_colorop_state(state, colorop);
+	if (!cstate)
+		cstate = colorop->state;
+	return cstate && !cstate->bypass ? cstate->data : NULL;
+}
+
+static bool dpu_plane_get_luts(struct drm_atomic_commit *state,
+			       const struct drm_plane_state *plane_state,
+			       struct drm_property_blob **igc,
+			       struct drm_property_blob **lut3d)
+{
+	struct drm_colorop *colorop = plane_state->color_pipeline;
+
+	*igc = dpu_colorop_data(state, colorop);
+	*lut3d = colorop ? dpu_colorop_data(state, colorop->next) : NULL;
+	return *igc || *lut3d;
+}
+
 static int dpu_plane_atomic_check(struct drm_plane *plane,
 				  struct drm_atomic_commit *state)
 {
@@ -1238,10 +1265,11 @@ static int dpu_plane_assign_resource_in_stage(struct dpu_sw_pipe *pipe,
 	if (drm_rect_width(&r_pipe_cfg->src_rect) == 0)
 		return 0;
 
-	if (dpu_plane_try_multirect_parallel(pipe, pipe_cfg, r_pipe, r_pipe_cfg,
-					      pipe->sspp,
-					      msm_framebuffer_format(plane_state->fb),
-					      dpu_kms->catalog->caps->max_linewidth))
+	if (!reqs->luts &&
+	    dpu_plane_try_multirect_parallel(pipe, pipe_cfg, r_pipe, r_pipe_cfg,
+					     pipe->sspp,
+					     msm_framebuffer_format(plane_state->fb),
+					     dpu_kms->catalog->caps->max_linewidth))
 		return 0;
 
 	r_pipe->sspp = dpu_rm_reserve_sspp(&dpu_kms->rm, global_state, crtc, reqs);
@@ -1263,6 +1291,7 @@ static int dpu_plane_virtual_assign_resources(struct drm_crtc *crtc,
 	struct drm_plane *plane = plane_state->plane;
 	struct dpu_kms *dpu_kms = _dpu_plane_get_kms(plane);
 	struct dpu_rm_sspp_requirements reqs;
+	struct drm_property_blob *igc, *lut3d;
 	struct dpu_plane_state *pstate, *prev_adjacent_pstate[STAGES_PER_PLANE];
 	struct dpu_sw_pipe *pipe;
 	struct dpu_sw_pipe_cfg *pipe_cfg;
@@ -1290,16 +1319,18 @@ static int dpu_plane_virtual_assign_resources(struct drm_crtc *crtc,
 		(plane_state->src_h >> 16 != plane_state->crtc_h);
 
 	reqs.rot90 = drm_rotation_90_or_270(plane_state->rotation);
+	reqs.luts = dpu_plane_get_luts(state, plane_state, &igc, &lut3d);
 
 	for (i = 0; i < STAGES_PER_PLANE; i++) {
-		if (prev_adjacent_pstate[i] &&
+		if (prev_adjacent_pstate[i] && !reqs.luts &&
 		    dpu_plane_try_multirect_shared(pstate, prev_adjacent_pstate[i], fmt,
 						   dpu_kms->catalog->caps->max_linewidth,
 						   i))
 			continue;
 
+		/* the second rect of a pipe has no LUT blocks */
 		if (dpu_plane_get_single_pipe_in_stage(pstate, &pipe, &pipe_cfg, i))
-			prev_adjacent_plane_state[i] = plane_state;
+			prev_adjacent_plane_state[i] = reqs.luts ? NULL : plane_state;
 
 		pipe = &pstate->pipe[i * PIPES_PER_STAGE];
 		pipe_cfg = &pstate->pipe_cfg[i * PIPES_PER_STAGE];
@@ -1549,6 +1580,7 @@ static void dpu_plane_sspp_atomic_update(struct drm_plane *plane,
 	bool is_rt_pipe;
 	const struct msm_format *fmt =
 		msm_framebuffer_format(fb);
+	struct drm_property_blob *igc, *lut3d;
 	int i;
 
 	pstate->pending = true;
@@ -1575,6 +1607,22 @@ static void dpu_plane_sspp_atomic_update(struct drm_plane *plane,
 
 	if (pstate->needs_qos_remap)
 		pstate->needs_qos_remap = false;
+
+	dpu_plane_get_luts(NULL, state, &igc, &lut3d);
+	for (i = 0; i < PIPES_PER_PLANE; i++) {
+		struct dpu_hw_sspp *sspp = pstate->pipe[i].sspp;
+		int ret;
+
+		if (!drm_rect_width(&pstate->pipe_cfg[i].src_rect) || !sspp->reg_dma ||
+		    (sspp->igc == igc && sspp->lut3d == lut3d))
+			continue;
+
+		ret = dpu_crtc_lut_ctl_idx(crtc);
+		if (ret >= 0)
+			ret = dpu_hw_sspp_setup_luts(sspp, igc, lut3d, ret);
+		if (ret)
+			DRM_ERROR_RATELIMITED("%s: LUT load skipped: %d\n", plane->name, ret);
+	}
 
 	pstate->plane_fetch_bw = 0;
 	pstate->plane_clk = 0;
@@ -1918,6 +1966,43 @@ struct drm_plane *dpu_plane_init(struct drm_device *dev,
 	return plane;
 }
 
+static const struct drm_colorop_funcs dpu_colorop_funcs = {
+	.destroy = drm_colorop_destroy,
+};
+
+/* colorops belong to the mode config once initialized, which frees them */
+static int dpu_plane_init_color_pipeline(struct drm_plane *plane)
+{
+	struct drm_device *dev = plane->dev;
+	struct drm_prop_enum_list pipeline = { .name = "IGC + 3D LUT" };
+	struct drm_colorop *igc, *lut3d;
+	int ret;
+
+	igc = kzalloc_obj(*igc);
+	if (!igc)
+		return -ENOMEM;
+	ret = drm_plane_colorop_curve_1d_lut_init(dev, igc, plane, &dpu_colorop_funcs,
+						  DPU_SSPP_IGC_SIZE,
+						  DRM_COLOROP_LUT1D_INTERPOLATION_LINEAR,
+						  DRM_COLOROP_FLAG_ALLOW_BYPASS);
+	if (ret)
+		return ret;
+
+	lut3d = kzalloc_obj(*lut3d);
+	if (!lut3d)
+		return -ENOMEM;
+	ret = drm_plane_colorop_3dlut_init(dev, lut3d, plane, &dpu_colorop_funcs,
+					   DPU_SSPP_LUT3D_EDGE,
+					   DRM_COLOROP_LUT3D_INTERPOLATION_TETRAHEDRAL,
+					   DRM_COLOROP_FLAG_ALLOW_BYPASS);
+	if (ret)
+		return ret;
+	drm_colorop_set_next_property(igc, lut3d);
+
+	pipeline.type = igc->base.id;
+	return drm_plane_create_color_pipeline_property(plane, &pipeline, 1);
+}
+
 /**
  * dpu_plane_init_virtual - create new virtualized DPU plane
  * @dev:   Pointer to DRM device
@@ -1961,6 +2046,14 @@ struct drm_plane *dpu_plane_init_virtual(struct drm_device *dev,
 		return plane;
 
 	drm_plane_helper_add(plane, &dpu_plane_virtual_helper_funcs);
+
+	for (i = 0; i < ARRAY_SIZE(kms->rm.hw_sspp); i++) {
+		if (kms->rm.hw_sspp[i] && kms->rm.hw_sspp[i]->reg_dma) {
+			if (dpu_plane_init_color_pipeline(plane))
+				DPU_ERROR("%s: no color pipeline\n", plane->name);
+			break;
+		}
+	}
 
 	DPU_DEBUG("%s created virtual id:%u\n", plane->name, plane->base.id);
 

@@ -820,6 +820,9 @@ static struct dpu_hw_sspp *dpu_rm_try_sspp(struct dpu_rm *rm,
 		if (reqs->rot90 && !test_bit(DPU_SSPP_INLINE_ROTATION, &hw_sspp->cap->features))
 			continue;
 
+		if (reqs->luts && !hw_sspp->reg_dma)
+			continue;
+
 		global_state->sspp_to_crtc_id[i] = crtc_id;
 
 		return rm->hw_sspp[i];

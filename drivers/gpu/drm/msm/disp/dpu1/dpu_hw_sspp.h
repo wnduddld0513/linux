@@ -9,6 +9,9 @@
 #include "dpu_hw_mdss.h"
 #include "dpu_hw_util.h"
 #include "dpu_formats.h"
+#include "dpu_hw_reg_dma.h"
+
+struct drm_property_blob;
 
 struct dpu_hw_sspp;
 
@@ -319,7 +322,25 @@ struct dpu_hw_sspp {
 
 	/* Ops */
 	struct dpu_hw_sspp_ops ops;
+
+	struct dpu_reg_dma *reg_dma;
+	struct dpu_reg_dma_buf lut_buf;
+	/* opmode last queued, which also records the bank each block reads */
+	u32 lut_opmode;
+	/* blobs last queued, so an unchanged plane state is not reloaded */
+	struct drm_property_blob *igc, *lut3d;
 };
+
+/* opmode of the VIG LUT blocks, relative to the pipe */
+#define DPU_SSPP_LUT_OPMODE	0x1d00
+#define DPU_SSPP_IGC_SIZE	257
+#define DPU_SSPP_LUT3D_EDGE	17
+
+int dpu_hw_sspp_set_reg_dma(struct dpu_hw_sspp *ctx, struct dpu_reg_dma *reg_dma);
+void dpu_hw_sspp_clear_reg_dma(struct dpu_hw_sspp *ctx);
+void dpu_hw_sspp_lut_reset(struct dpu_hw_sspp *ctx);
+int dpu_hw_sspp_setup_luts(struct dpu_hw_sspp *ctx, struct drm_property_blob *igc,
+			   struct drm_property_blob *lut3d, int ctl_idx);
 
 struct dpu_kms;
 
