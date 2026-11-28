@@ -2311,10 +2311,13 @@ void dpu_encoder_helper_phys_cleanup(struct dpu_encoder_phys *phys_enc)
 {
 	struct dpu_hw_ctl *ctl = phys_enc->hw_ctl;
 	struct dpu_hw_intf_cfg intf_cfg = { 0 };
+	enum dpu_3d_blend_mode mode_3d;
 	int i;
 	struct dpu_encoder_virt *dpu_enc;
 
 	dpu_enc = to_dpu_encoder_virt(phys_enc->parent);
+
+	mode_3d = dpu_encoder_helper_get_3d_blend_mode(phys_enc);
 
 	ctl->ops.reset(ctl);
 
@@ -2355,8 +2358,13 @@ void dpu_encoder_helper_phys_cleanup(struct dpu_encoder_phys *phys_enc)
 	if (dpu_enc->cwb_mask)
 		dpu_encoder_helper_phys_setup_cwb(phys_enc, false);
 
-	/* reset the merge 3D HW block */
-	if (phys_enc->hw_pp && phys_enc->hw_pp->merge_3d) {
+	/*
+	 * Reset the merge 3D HW block only if it was in use, like the enable
+	 * paths. The PP carries its merge_3d also for topologies that leave
+	 * it out of the CTL path (e.g. DSC merge), and a flush of a merge_3d
+	 * that is not active in the CTL never completes.
+	 */
+	if (mode_3d && phys_enc->hw_pp && phys_enc->hw_pp->merge_3d) {
 		phys_enc->hw_pp->merge_3d->ops.setup_3d_mode(phys_enc->hw_pp->merge_3d,
 				BLEND_3D_NONE);
 		if (ctl->ops.update_pending_flush_merge_3d)
@@ -2379,7 +2387,7 @@ void dpu_encoder_helper_phys_cleanup(struct dpu_encoder_phys *phys_enc)
 	}
 
 	intf_cfg.stream_sel = 0; /* Ignored by reset_intf_cfg */
-	intf_cfg.mode_3d = dpu_encoder_helper_get_3d_blend_mode(phys_enc);
+	intf_cfg.mode_3d = mode_3d;
 	intf_cfg.dsc = dpu_encoder_helper_get_dsc(phys_enc);
 	intf_cfg.cwb = dpu_enc->cwb_mask;
 
@@ -2388,14 +2396,21 @@ void dpu_encoder_helper_phys_cleanup(struct dpu_encoder_phys *phys_enc)
 	if (phys_enc->hw_wb)
 		intf_cfg.wb = phys_enc->hw_wb->idx;
 
-	if (phys_enc->hw_pp && phys_enc->hw_pp->merge_3d)
+	if (mode_3d && phys_enc->hw_pp && phys_enc->hw_pp->merge_3d)
 		intf_cfg.merge_3d = phys_enc->hw_pp->merge_3d->idx;
 
 	if (ctl->ops.reset_intf_cfg)
 		ctl->ops.reset_intf_cfg(ctl, &intf_cfg);
 
 	ctl->ops.trigger_flush(ctl);
-	ctl->ops.trigger_start(ctl);
+	/*
+	 * A video mode CTL is never started: its flush latches on the next
+	 * frame of the timing engine, which is off here. CTL_START makes the
+	 * CTL process the flush right away instead, and with the timing
+	 * engine stopped the INTF/DSC parts of it never complete.
+	 */
+	if (phys_enc->intf_mode != INTF_MODE_VIDEO)
+		ctl->ops.trigger_start(ctl);
 	ctl->ops.clear_pending_flush(ctl);
 }
 
