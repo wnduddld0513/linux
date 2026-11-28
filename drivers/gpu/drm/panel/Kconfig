@@ -677,6 +677,14 @@ config DRM_PANEL_NOVATEK_NT36536
 	  display panels, such as the one found in the LENOVO Legion Y700
 	  Gen4.
 
+config DRM_PANEL_NOVATEK_NT36532
+	tristate "Lenovo TB520FU Novatek NT36532 dual DSI panel"
+	depends on OF && GPIOLIB && DRM_MIPI_DSI && BACKLIGHT_CLASS_DEVICE
+	select DRM_DISPLAY_HELPER
+	select DRM_DISPLAY_DP_HELPER
+	help
+	  Tianma and BOE 2944x1840 dual D-PHY DSC panels on Lenovo Yoga Tab Plus.
+
 config DRM_PANEL_NOVATEK_NT36672A
 	tristate "Novatek NT36672A DSI panel"
 	depends on GPIOLIB
