@@ -445,12 +445,16 @@ int dsi_link_clk_set_rate_6g_v2_9(struct msm_dsi_host *msm_host)
 	 * cannot use assigned-clock-parents.
 	 */
 	ret = clk_set_parent(msm_host->byte_src_clk, msm_host->dsi_pll_byte_clk);
-	if (ret)
+	if (ret) {
 		dev_err(dev, "Failed to parent byte_src -> dsi_pll_byte: %d\n", ret);
+		return ret;
+	}
 
 	ret = clk_set_parent(msm_host->pixel_src_clk, msm_host->dsi_pll_pixel_clk);
-	if (ret)
+	if (ret) {
 		dev_err(dev, "Failed to parent pixel_src -> dsi_pll_pixel: %d\n", ret);
+		return ret;
+	}
 
 	return dsi_link_clk_set_rate_6g(msm_host);
 }
@@ -2541,6 +2545,18 @@ int msm_dsi_host_power_on(struct mipi_dsi_host *host,
 	}
 
 	pm_runtime_get_sync(&msm_host->pdev->dev);
+
+	/*
+	 * UEFI may leave the controller streaming (firmware framebuffer still
+	 * visible, MDSS reset preserved by 0828). Switching RCGs underneath a
+	 * running controller wedges the clock and stalls the bus on the next
+	 * register access. Quiesce it on the old clocks before reparenting.
+	 */
+	if (dsi_read(msm_host, REG_DSI_CTRL) & DSI_CTRL_ENABLE) {
+		dsi_write(msm_host, REG_DSI_CTRL, 0);
+		wmb();
+	}
+
 	ret = cfg_hnd->ops->link_clk_set_rate(msm_host);
 	if (!ret)
 		ret = cfg_hnd->ops->link_clk_enable(msm_host);
