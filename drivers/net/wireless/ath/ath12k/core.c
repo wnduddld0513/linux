@@ -10,6 +10,7 @@
 #include <linux/remoteproc.h>
 #include <linux/firmware.h>
 #include <linux/of.h>
+#include <linux/property.h>
 #include <linux/of_graph.h>
 #include "ahb.h"
 #include "core.h"
@@ -527,8 +528,21 @@ int ath12k_core_fetch_bdf(struct ath12k_base *ab, struct ath12k_board_data *bd)
 {
 	char boardname[BOARD_NAME_SIZE], fallback_boardname[BOARD_NAME_SIZE];
 	char *filename, filepath[100];
+	const char *board_firmware;
 	int bd_api;
 	int ret;
+
+	/* OEM tablet BDFs can be signed ELF files, without a board-2.bin key.
+	 * An explicit board file must never fall back to another tablet's RF data.
+	 */
+	if (!device_property_read_string(ab->dev, "qcom,board-firmware", &board_firmware)) {
+		ret = request_firmware(&bd->fw, board_firmware, ab->dev);
+		if (ret)
+			return ret;
+		bd->data = bd->fw->data;
+		bd->len = bd->fw->size;
+		return 0;
+	}
 
 	filename = ATH12K_BOARD_API2_FILE;
 
