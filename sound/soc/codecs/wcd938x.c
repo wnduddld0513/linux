@@ -2093,6 +2093,7 @@ static void wcd938x_mbhc_get_result_params(struct snd_soc_component *component,
 	if (!c1 || !x1) {
 		dev_err(component->dev, "Impedance detect ramp error, c1=%d, x1=0x%x\n",
 			c1, x1);
+		*zdet = WCD938X_ZDET_FLOATING_IMPEDANCE;
 		goto ramp_down;
 	}
 	d1 = d1_a[c1];
