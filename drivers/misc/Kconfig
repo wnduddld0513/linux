@@ -5,6 +5,13 @@
 
 menu "Misc devices"
 
+config TB520FU_GOODIX_CONTROL
+	tristate "TB520FU Goodix GPIO/power control only"
+	depends on OF && GPIOLIB && REGULATOR
+	help
+	  Power, reset and IRQ notifications for the tablet's Goodix TEE sensor.
+	  This does not provide fingerprint images or Linux authentication.
+
 config SENSORS_LIS3LV02D
 	tristate
 	depends on INPUT
