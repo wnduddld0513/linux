@@ -638,6 +638,17 @@ static int pmic_glink_altmode_probe(struct auxiliary_device *adev,
 					     "failed to acquire mode-switch for port: %d\n",
 					     port);
 		}
+		/*
+		 * On SM8750 a NULL mux means the mode-switch supplier has not
+		 * registered yet; retry rather than run permanently without
+		 * SBU/DP-AUX routing. Other SoCs may not declare one at all.
+		 */
+		if (!alt_port->typec_mux && of_machine_is_compatible("qcom,sm8750")) {
+			fwnode_handle_put(fwnode);
+			return dev_err_probe(dev, -EPROBE_DEFER,
+					     "mode-switch not registered yet for port: %d\n",
+					     port);
+		}
 
 		ret = devm_add_action_or_reset(dev, pmic_glink_altmode_put_mux,
 					       alt_port->typec_mux);
@@ -666,6 +677,13 @@ static int pmic_glink_altmode_probe(struct auxiliary_device *adev,
 			fwnode_handle_put(fwnode);
 			return dev_err_probe(dev, PTR_ERR(alt_port->typec_switch),
 					     "failed to acquire orientation-switch for port: %d\n",
+					     port);
+		}
+		if (!alt_port->typec_switch &&
+		    of_machine_is_compatible("qcom,sm8750")) {
+			fwnode_handle_put(fwnode);
+			return dev_err_probe(dev, -EPROBE_DEFER,
+					     "orientation-switch not registered yet for port: %d\n",
 					     port);
 		}
 
