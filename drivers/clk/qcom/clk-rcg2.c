@@ -1390,6 +1390,12 @@ static int __clk_rcg2_shared_set_rate(struct clk_hw *hw, unsigned long rate,
 		return -EINVAL;
 	}
 
+	if (!f) {
+		pr_err_ratelimited("%s: unsupported shared RCG rate %lu\n",
+				   clk_hw_get_name(hw), rate);
+		return -EINVAL;
+	}
+
 	/*
 	 * In case clock is disabled, update the M, N and D registers, cache
 	 * the CFG value in parked_cfg and don't hit the update bit of CMD

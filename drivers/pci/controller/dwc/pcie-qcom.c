@@ -2177,6 +2177,19 @@ static int qcom_pcie_parse_legacy_binding(struct qcom_pcie *pcie)
 	return 0;
 }
 
+/*
+ * PCIe opp-hz identifies link speed times lane count, not a functional clock
+ * rate. Keep OPP bandwidth and required-OPP votes, but let the PCIe resource
+ * and PHY code manage the actual clocks on TB520FU.
+ */
+static int qcom_pcie_link_opp_config_clks(struct device *dev,
+				       struct opp_table *opp_table,
+				       struct dev_pm_opp *opp, void *data,
+				       bool scaling_down)
+{
+	return 0;
+}
+
 static int qcom_pcie_probe(struct platform_device *pdev)
 {
 	struct qcom_pcie_perst *perst, *tmp_perst;
@@ -2268,6 +2281,22 @@ static int qcom_pcie_probe(struct platform_device *pdev)
 		pcie->mhi = devm_ioremap_resource(dev, res);
 		if (IS_ERR(pcie->mhi)) {
 			ret = PTR_ERR(pcie->mhi);
+			goto err_pm_runtime_put;
+		}
+	}
+
+	if (of_machine_is_compatible("lenovo,tb520fu") &&
+	    of_find_property(dev->of_node, "operating-points-v2", NULL)) {
+		/* Two NULLs select the default clock with one OPP rate key. */
+		const char * const clk_names[] = { NULL, NULL };
+		struct dev_pm_opp_config config = {
+			.clk_names = clk_names,
+			.config_clks = qcom_pcie_link_opp_config_clks,
+		};
+
+		ret = devm_pm_opp_set_config(dev, &config);
+		if (ret) {
+			dev_err_probe(dev, ret, "Failed to configure link OPPs\n");
 			goto err_pm_runtime_put;
 		}
 	}
