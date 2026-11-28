@@ -2455,6 +2455,19 @@
 					opp-peak-kBps = <1969000 1>;
 					opp-level = <3>;
 				};
+
+				/*
+				 * Suspend-only DDR/LLCC floor for the RPMh sleep
+				 * set. opp-hz is synthetic and opp-level is
+				 * absent, so link-speed and power-domain-level
+				 * matching cannot select it for an active link.
+				 */
+				opp-suspend-1 {
+					opp-hz = /bits/ 64 <1>;
+					required-opps = <&rpmhpd_opp_min_svs>;
+					opp-peak-kBps = <1000 1>;
+					opp-suspend;
+				};
 			};
 
 			pcie0_port0: pcie@0 {
