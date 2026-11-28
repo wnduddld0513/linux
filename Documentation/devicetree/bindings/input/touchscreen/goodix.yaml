@@ -36,6 +36,10 @@ properties:
   interrupts:
     maxItems: 1
 
+  label:
+    description: Descriptive name of the input device
+    $ref: /schemas/types.yaml#/definitions/string
+
   irq-gpios:
     description: GPIO pin used for IRQ input. Additionally, this line is
       sampled by the device on reset deassertion to select the I2C client
