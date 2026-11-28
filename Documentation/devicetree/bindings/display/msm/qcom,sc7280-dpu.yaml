@@ -25,14 +25,18 @@ properties:
       - qcom,sm8550-dpu
 
   reg:
+    minItems: 2
     items:
       - description: Address offset and size for mdp register set
       - description: Address offset and size for vbif register set
+      - description: Address offset and size for the LUTDMA engine register set
 
   reg-names:
+    minItems: 2
     items:
       - const: mdp
       - const: vbif
+      - const: lutdma
 
   clocks:
     items:
