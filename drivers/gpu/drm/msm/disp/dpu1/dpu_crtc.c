@@ -1806,8 +1806,15 @@ static enum drm_mode_status dpu_crtc_mode_valid(struct drm_crtc *crtc,
 	    mode->hdisplay > dpu_kms->catalog->caps->max_mixer_width)
 		return MODE_BAD_HVALUE;
 
-	adjusted_mode_clk = dpu_core_perf_adjusted_mode_clk(mode->clock,
-							    dpu_kms->perf.perf_cfg);
+	/*
+	 * Match _dpu_core_perf_calc_clk(): the MDP core only processes the
+	 * active width, so horizontal blanking does not count. Using the full
+	 * pixel clock rejects modes the core can drive, e.g. 1600x2560@165 over
+	 * bonded DSI (htotal 2314) needs ~395 MHz per mixer, not 571 MHz.
+	 */
+	adjusted_mode_clk = dpu_core_perf_adjusted_mode_clk(
+		div_u64((u64)mode->vtotal * mode->hdisplay * drm_mode_vrefresh(mode), 1000),
+		dpu_kms->perf.perf_cfg);
 
 	if (dpu_kms->catalog->caps->has_3d_merge)
 		adjusted_mode_clk /= 2;
