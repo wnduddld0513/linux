@@ -236,6 +236,14 @@ config INPUT_PMIC8XXX_PWRKEY
 	  To compile this driver as a module, choose M here: the
 	  module will be called pmic8xxx-pwrkey.
 
+config INPUT_QCOM_HV_HAPTICS
+	tristate "Qualcomm high voltage PMIC haptics"
+	depends on MFD_SPMI_PMIC && QCOM_RPROC_COMMON && NVMEM
+	depends on ARCH_QCOM || COMPILE_TEST
+	help
+	  Qualcomm HAP5xx LRA/ERM haptics with native Linux force feedback.
+	  TB520FU uses the PM8550B controller, not the Y700 AW86937 pair.
+
 config INPUT_SPARCSPKR
 	tristate "SPARC Speaker support"
 	depends on PCI && SPARC64
