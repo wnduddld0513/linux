@@ -22,6 +22,8 @@ struct q6apm_graph;
 #define MODULE_ID_PLACEHOLDER_DECODER	0x07001009
 #define MODULE_ID_I2S_SINK		0x0700100A
 #define MODULE_ID_I2S_SOURCE		0x0700100B
+#define MODULE_ID_TDM_SINK		0x0700100E
+#define MODULE_ID_TDM_SOURCE		0x0700100F
 #define MODULE_ID_SAL			0x07001010
 #define MODULE_ID_MFC			0x07001015
 #define MODULE_ID_DATA_LOGGING		0x0700101A
@@ -546,6 +548,52 @@ struct param_id_i2s_intf_cfg {
 #define PORT_ID_I2S_OUPUT		1
 #define I2S_STACK_SIZE			2048
 
+#define PARAM_ID_TDM_INTF_CFG		0x0800101B
+
+#define TDM_SYNC_SRC_EXTERNAL		0
+#define TDM_SYNC_SRC_INTERNAL		1
+#define TDM_CTRL_DATA_OE_ENABLE		1
+#define TDM_SHORT_SYNC_BIT_MODE		0
+#define TDM_SYNC_NORMAL			0
+#define TDM_SYNC_INVERT			1
+#define TDM_DATA_DELAY_0_BCLK_CYCLE	0
+#define TDM_DATA_DELAY_1_BCLK_CYCLE	1
+
+/*
+ * struct param_id_tdm_intf_cfg - TDM interface configuration
+ * @lpaif_type: LPASS audio interface type
+ * @intf_idx: Interface instance index (primary = 0, secondary = 1, ...)
+ * @sync_src: Frame sync source (TDM_SYNC_SRC_*)
+ * @ctrl_data_out_enable: Drive data-out only in the active slots
+ * @slot_mask: Bitmask of active slots, one bit per channel
+ * @nslots_per_frame: Number of slots per frame
+ * @slot_width: Width of each slot in bits
+ * @sync_mode: Frame sync mode
+ * @ctrl_invert_sync_pulse: Invert the frame sync pulse when set
+ * @ctrl_sync_data_delay: Data delay from frame sync in bit clocks
+ * @reserved: Must be zero
+ */
+struct param_id_tdm_intf_cfg {
+	uint32_t lpaif_type;
+	uint32_t intf_idx;
+	uint16_t sync_src;
+	uint16_t ctrl_data_out_enable;
+	uint32_t slot_mask;
+	uint16_t nslots_per_frame;
+	uint16_t slot_width;
+	uint16_t sync_mode;
+	uint16_t ctrl_invert_sync_pulse;
+	uint16_t ctrl_sync_data_delay;
+	uint16_t reserved;
+} __packed;
+
+#define PARAM_ID_TDM_LANE_CFG		0x0800106A
+
+struct param_id_tdm_lane_cfg {
+	uint16_t lane_mask;
+	uint16_t reserved;
+} __packed;
+
 #define PARAM_ID_AUDIO_IF_INTF_CFG	0x08001B11
 
 /*
@@ -947,7 +995,7 @@ struct audioreach_module {
 	uint32_t data_format;
 	uint32_t hw_interface_type;
 
-	/* Audio IF module (TDM/PCM/I2S) */
+	/* Audio IF (TDM/PCM/I2S) and TDM modules */
 	u32 slot_mask;
 	u32 active_lane_mask;
 	u32 frame_sync_rate;
