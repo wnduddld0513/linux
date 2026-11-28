@@ -199,6 +199,13 @@ config BACKLIGHT_KTD2801
 	  Say Y to enable the backlight driver for the Kinetic KTD2801 1-wire
 	  GPIO-controlled backlight found in Samsung Galaxy Core Prime VE LTE.
 
+config BACKLIGHT_TB520FU_KTZ8866
+	tristate "Lenovo TB520FU dual KTZ8866 backlight"
+	depends on I2C && OF && GPIOLIB
+	select REGMAP_I2C
+	help
+	  Synchronize the two KTZ8866 chips and their shared enable GPIO.
+
 config BACKLIGHT_KTZ8866
 	tristate "Backlight Driver for Kinetic KTZ8866"
 	depends on I2C
