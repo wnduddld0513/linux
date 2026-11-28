@@ -542,8 +542,13 @@ static int nt36532_probe(struct mipi_dsi_device *dsi)
 	for (i = 0; i < ARRAY_SIZE(p->dsi); i++) {
 		p->dsi[i]->lanes = 4;
 		p->dsi[i]->format = MIPI_DSI_FMT_RGB101010;
+		/*
+		 * Stock lapis DT: qcom,mdss-dsc-slice-per-pkt = <2> (both slices of an
+		 * interface in one packet) and qcom,mdss-dsc-scr-version = <1>.
+		 */
 		p->dsi[i]->mode_flags = MIPI_DSI_MODE_VIDEO | MIPI_DSI_MODE_VIDEO_BURST |
-					MIPI_DSI_MODE_LPM;
+					MIPI_DSI_MODE_LPM | MIPI_DSI_MODE_DSC_ALL_SLICES_IN_PKT |
+					MIPI_DSI_MODE_DSC_SCR;
 		p->dsi[i]->dsc = &p->dsc;
 	}
 	/* Attach can synchronously bind MSM, which looks up this panel. */
